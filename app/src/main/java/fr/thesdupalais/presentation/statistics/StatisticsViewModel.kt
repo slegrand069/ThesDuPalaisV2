@@ -35,7 +35,7 @@ class StatisticsViewModel(
     }
 }
 
-private fun TeaWithCatalogData.toStatisticsTea() = StatisticsTea(
+internal fun TeaWithCatalogData.toStatisticsTea() = StatisticsTea(
     id = tea.id,
     name = tea.name,
     active = tea.archivedAtEpochMillis == null,
@@ -47,7 +47,7 @@ private fun TeaWithCatalogData.toStatisticsTea() = StatisticsTea(
     statusSemanticKey = status?.semanticKey,
 )
 
-private fun ReferenceEntity.toStatisticsReference() = StatisticsReference(id, label, semanticKey)
+internal fun ReferenceEntity.toStatisticsReference() = StatisticsReference(id, label, semanticKey)
 
 class StatisticsViewModelFactory(
     private val teaDao: TeaDao,

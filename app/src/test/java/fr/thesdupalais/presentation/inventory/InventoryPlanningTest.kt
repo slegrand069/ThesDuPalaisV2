@@ -76,6 +76,27 @@ class InventoryPlanningTest {
         assertTrue(buildInventoryChanges(InventoryUiState(teas = listOf(row), drafts = mapOf(row.tea.id to InventoryDraft(containerId = container, containerChanged = true)))).isEmpty())
     }
 
+    @Test fun statusChangeAloneEnablesSaveAndProducesInventoryChange() {
+        val selected = UUID.randomUUID()
+        val row = tea()
+        val state = InventoryUiState(teas = listOf(row), drafts = mapOf(row.tea.id to InventoryDraft(statusId = selected, statusChanged = true)))
+        assertTrue(state.hasChanges)
+        val change = buildInventoryChanges(state).single()
+        assertTrue(change.changeStatus)
+        assertEquals(selected, change.statusId)
+    }
+
+    @Test fun archiveAndReactivateArePlannedAsChanges() {
+        val active = tea()
+        val archive = buildInventoryChanges(InventoryUiState(teas = listOf(active), drafts = mapOf(active.tea.id to InventoryDraft(archived = true)))).single()
+        assertTrue(archive.changeArchived)
+        assertTrue(archive.archived)
+        val archived = active.copy(tea = active.tea.copy(archivedAtEpochMillis = 123L))
+        val reactivate = buildInventoryChanges(InventoryUiState(teas = listOf(archived), drafts = mapOf(archived.tea.id to InventoryDraft(archived = false)))).single()
+        assertTrue(reactivate.changeArchived)
+        assertFalse(reactivate.archived)
+    }
+
     @Test fun nameMatchesThroughAccents() {
         val row = tea(name = "Thé de Noël")
         assertEquals(1, InventoryUiState(teas = listOf(row), query = "noel").visibleTeas.size)

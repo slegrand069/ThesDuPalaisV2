@@ -44,6 +44,10 @@ data class InventoryTeaChange(
     val changeContainer: Boolean,
     val stockMilliGrams: Long?,
     val changeStock: Boolean,
+    val statusId: UUID? = null,
+    val changeStatus: Boolean = false,
+    val archived: Boolean = false,
+    val changeArchived: Boolean = false,
 )
 
 enum class TeaEditableField {
@@ -66,13 +70,21 @@ class TeaRepository(
             val references = database.referenceDao()
             val movements = database.stockMovementDao()
             val prepared = changes.map { change ->
-                require(change.changeContainer || change.changeStock) { "Aucune modification à enregistrer." }
-                val old = teas.findActiveById(change.teaId)
-                    ?: throw IllegalStateException("Une fiche n’est plus active. Actualisez l’inventaire.")
+                require(change.changeContainer || change.changeStock || change.changeStatus || change.changeArchived) {
+                    "Aucune modification à enregistrer."
+                }
+                val old = teas.findById(change.teaId)
+                    ?: throw IllegalStateException("Une fiche n’est plus disponible. Actualisez l’inventaire.")
                 if (change.changeContainer && change.containerId != null) {
                     val reference = references.findById(change.containerId)
                     require(reference?.kind == ReferenceKind.CONTAINER.name && reference.archivedAt == null) {
                         "Un contenant sélectionné n’est plus disponible."
+                    }
+                }
+                if (change.changeStatus && change.statusId != null) {
+                    val reference = references.findById(change.statusId)
+                    require(reference?.kind == ReferenceKind.STATUS.name && reference.archivedAt == null) {
+                        "Un statut sélectionné n’est plus disponible."
                     }
                 }
                 val nextContainer = if (change.changeContainer) change.containerId else old.containerRefId
@@ -96,11 +108,13 @@ class TeaRepository(
                         listOf(StockMovementEntity(UUID.randomUUID(), change.teaId, "CORRECTION", delta, nextStock, now, now, null, "Correction d’inventaire"))
                     }
                 } else emptyList()
-                PreparedInventoryChange(change.teaId, nextContainer, nextStock, containerChanged || stockChanged, generatedMovements)
+                val nextStatus = if (change.changeStatus) change.statusId else old.statusRefId
+                val nextArchived = if (change.changeArchived) change.archived else old.archivedAtEpochMillis != null
+                PreparedInventoryChange(change.teaId, nextContainer, nextStock, nextStatus, if (nextArchived) old.archivedAtEpochMillis ?: System.currentTimeMillis() else null, containerChanged || stockChanged || nextStatus != old.statusRefId || (nextArchived != (old.archivedAtEpochMillis != null)), generatedMovements)
             }
             var updated = 0
             prepared.filter(PreparedInventoryChange::changed).forEach { item ->
-                check(teas.updateInventoryFields(item.teaId, item.containerId, item.stockMilliGrams) == 1) {
+                check(teas.updateInventoryFields(item.teaId, item.containerId, item.stockMilliGrams, item.statusId, item.archivedAt) == 1) {
                     "Une fiche n’a pas pu être mise à jour. Aucune modification n’a été conservée."
                 }
                 for (movement in item.movements) movements.insert(movement)
@@ -111,7 +125,7 @@ class TeaRepository(
     }
 
     private data class PreparedInventoryChange(
-        val teaId: UUID, val containerId: UUID?, val stockMilliGrams: Long?, val changed: Boolean,
+        val teaId: UUID, val containerId: UUID?, val stockMilliGrams: Long?, val statusId: UUID?, val archivedAt: Long?, val changed: Boolean,
         val movements: List<StockMovementEntity>,
     )
     private fun nextMovementTime(movements: List<StockMovementEntity>, now: Long): Long {

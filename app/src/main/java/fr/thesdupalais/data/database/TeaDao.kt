@@ -49,6 +49,9 @@ interface TeaDao {
     @Query("UPDATE teas SET containerRefId = :containerId, stockMilliGrams = :stockMilliGrams WHERE id = :teaId AND archivedAtEpochMillis IS NULL")
     suspend fun updateInventoryFields(teaId: UUID, containerId: UUID?, stockMilliGrams: Long?): Int
 
+    @Query("UPDATE teas SET containerRefId = :containerId, stockMilliGrams = :stockMilliGrams, statusRefId = :statusId, archivedAtEpochMillis = :archivedAt WHERE id = :teaId")
+    suspend fun updateInventoryFields(teaId: UUID, containerId: UUID?, stockMilliGrams: Long?, statusId: UUID?, archivedAt: Long?): Int
+
     @Query("UPDATE teas SET archivedAtEpochMillis = :archivedAtEpochMillis WHERE id = :teaId AND archivedAtEpochMillis IS NULL")
     suspend fun archiveActive(teaId: UUID, archivedAtEpochMillis: Long): Int
 
@@ -58,6 +61,10 @@ interface TeaDao {
     @Transaction
     @Query("SELECT * FROM teas WHERE archivedAtEpochMillis IS NULL ORDER BY name COLLATE NOCASE")
     fun observeActiveCatalog(): Flow<List<TeaWithCatalogData>>
+
+    @Transaction
+    @Query("SELECT * FROM teas ORDER BY name COLLATE NOCASE")
+    fun observeAllCatalog(): Flow<List<TeaWithCatalogData>>
 
     /** All rows, including archived teas, so historical tastings remain attributable in statistics. */
     @Transaction
